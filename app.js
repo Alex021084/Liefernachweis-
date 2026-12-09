@@ -40,7 +40,7 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('appAler
 window.alert=showAppAlert;
 const EMPTY_DB={customers:[],materials:['Sand SE gesiebt','Schottertragschicht Naturstein'],services:[],reports:[],deliveryMaterials:null,haulMaterials:[]};
 // Defensives Laden: Ein beschädigter oder unvollständiger lokaler Speicher darf nicht die gesamte App lahmlegen.
-function loadDatabase(){try{const raw=localStorage.getItem(KEY);const parsed=raw?JSON.parse(raw):{};if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return {...EMPTY_DB};delete parsed.projects;return {...EMPTY_DB,...parsed,customers:Array.isArray(parsed.customers)?parsed.customers:[],materials:Array.isArray(parsed.materials)?parsed.materials:EMPTY_DB.materials,services:Array.isArray(parsed.services)?parsed.services:[],reports:Array.isArray(parsed.reports)?parsed.reports:[],deliveryMaterials:Array.isArray(parsed.deliveryMaterials)?parsed.deliveryMaterials:(Array.isArray(parsed.materials)?parsed.materials:EMPTY_DB.materials),haulMaterials:Array.isArray(parsed.haulMaterials)?parsed.haulMaterials:[]};}catch(error){console.error('Lokale Daten konnten nicht gelesen werden:',error);return {...EMPTY_DB};}}
+function loadDatabase(){try{const raw=localStorage.getItem(KEY);const parsed=raw?JSON.parse(raw):{};if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))return {...EMPTY_DB};delete parsed.projects;return {...EMPTY_DB,...parsed,customers:Array.isArray(parsed.customers)?parsed.customers:[],materials:Array.isArray(parsed.materials)?parsed.materials:EMPTY_DB.materials,services:Array.isArray(parsed.services)?parsed.services:[],reports:Array.isArray(parsed.reports)?parsed.reports.map(report=>{const r={...report};if(r.pdfCreated===undefined&&r.pdf===true)r.pdfCreated=true;if(r.finalized!==true&&r.signature)r.finalized=true;return r;}):[],deliveryMaterials:Array.isArray(parsed.deliveryMaterials)?parsed.deliveryMaterials:(Array.isArray(parsed.materials)?parsed.materials:EMPTY_DB.materials),haulMaterials:Array.isArray(parsed.haulMaterials)?parsed.haulMaterials:[]};}catch(error){console.error('Lokale Daten konnten nicht gelesen werden:',error);return {...EMPTY_DB};}}
 let db=loadDatabase();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(db));}catch(error){console.error('Speichern fehlgeschlagen:',error);alert('Die Daten konnten nicht im Browser gespeichert werden. Bitte prüfen Sie den freien Speicherplatz.');}};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function show(id){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));$(id).classList.add('active');if(id==='home')renderArchive();if(id==='customers')renderCustomers();if(id==='deliveryMaterials')renderDeliveryMaterials();if(id==='haulMaterials')renderHaulMaterials();if(id==='services')renderServices()}
@@ -750,7 +750,7 @@ function persistDocument(silent=false){
   }
   return true;
 }
-function isFinalized(r){return !!(r&&(r.finalized===true||(!r.draft&&r.signature)));}
+function isFinalized(r){return !!(r&&(r.finalized===true||r.signed===true||(!r.draft&&typeof r.signature==='string'&&r.signature.length>0)));}
 function openDraft(r){
   if(isFinalized(r)){alert('Dieser Liefernachweis ist bereits unterschrieben und gesperrt. Es kann nur noch eine PDF erstellt werden.');return;}
   if(autoSaveTimer)clearTimeout(autoSaveTimer);currentDraftId=r.id;
@@ -848,7 +848,7 @@ document.addEventListener('click',function(event){
 
 const resumeSkipButton=$('skipResumeDrafts');
 if(resumeSkipButton)resumeSkipButton.onclick=closeResumeDraftModal;
-function archiveTabs(){return `<div class="archiveTabs"><button type="button" data-archive-tab="customers" class="${archiveMode==='customers'?'active':''}">Nachweise</button><button type="button" data-archive-tab="drafts" class="${archiveMode==='drafts'?'active':''}">Zwischengespeichert</button></div>`}
+function archiveTabs(){return `<div class="archiveTabs"><button type="button" data-archive-tab="customers" class="${archiveMode==='customers'?'active':''}">Abgeschlossene Liefernachweise</button><button type="button" data-archive-tab="drafts" class="${archiveMode==='drafts'?'active':''}">Zwischengespeichert</button></div>`}
 function archiveCard(r,buttonLabel){
   const stamp=v=>{const n=Number(v);return Number.isFinite(n)&&n>100000000000?new Date(n).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})+' Uhr':''};
   const created=stamp(r.createdAt||r.id),updated=stamp(r.updatedAt);
