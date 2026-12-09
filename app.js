@@ -651,7 +651,9 @@ function localDateValue(){const d=new Date();return [d.getFullYear(),String(d.ge
 function updateDateDisplay(){const value=$('date').value;const button=$('dateDisplay');if(!value){button.textContent='Datum auswählen';return;}const parts=value.split('-').map(Number);const d=new Date(parts[0],parts[1]-1,parts[2],12);button.textContent=d.toLocaleDateString('de-DE',{weekday:'long',day:'2-digit',month:'long',year:'numeric'});}
 $('date').addEventListener('change',updateDateDisplay);
 $('dateDisplay').addEventListener('click',()=>{const input=$('date');if(typeof input.showPicker==='function'){try{input.showPicker();return;}catch(e){}}input.click();});
-function setWizardStep(step){wizardStep=step;document.querySelectorAll('.wizardStep').forEach(el=>el.classList.toggle('active',Number(el.dataset.wizard)===step));if($('wizardProgress'))$('wizardProgress').textContent=['','Schritt 1 von 4 · Auftraggeber','Schritt 2 von 4 · Material','Schritt 3 von 4 · Zusatzleistungen','Schritt 4 von 4 · Zusammenfassung'][step];window.scrollTo(0,0);}
+function setWizardStep(step){wizardStep=step;document.querySelectorAll('.wizardStep').forEach(el=>el.classList.toggle('active',Number(el.dataset.wizard)===step));if($('wizardProgress'))$('wizardProgress').textContent=['','Schritt 1 von 4 · Auftraggeber','Schritt 2 von 4 · Material','Schritt 3 von 4 · Zusatzleistungen','Schritt 4 von 4 · Zusammenfassung'][step];window.scrollTo(0,0);updateSummaryBottomNav();}
+function hasCurrentSignature(){return !!(signatureSaved||ink||$('signatureStatus')?.classList.contains('signed')||$('openSignature')?.classList.contains('signatureDone'));}
+function updateSummaryBottomNav(){const button=$('backToServices');if(!button)return;const signed=hasCurrentSignature();button.textContent=signed?'‹ Zur Übersicht':'‹ Zurück';button.setAttribute('aria-label',signed?'Zur abgeschlossenen Liefernachweis-Übersicht':'Zurück zu Zusatzleistungen');}
 $('toMaterials').onclick=()=>{if(!$('customer').value)return alert('Bitte zuerst einen Auftraggeber auswählen.');setWizardStep(2)};
 $('backToCustomer').onclick=()=>setWizardStep(1);
 $('toServices').onclick=()=>setWizardStep(3);
@@ -667,7 +669,7 @@ function updateEmailStatus(){const button=$('signatureEmailStatus');if(!button)r
 $('reportSummary').addEventListener('input',event=>{if(event.target.id==='reportEmail'){currentReportEmail=event.target.value;updateEmailStatus();scheduleAutoSave();}});
 $('signatureEmailStatus').onclick=()=>{const input=$('reportEmail');if(input){input.focus();input.scrollIntoView({behavior:'smooth',block:'center'});}};
 $('toSummary').onclick=()=>{renderReportSummary();updateEmailStatus();setWizardStep(4)};
-$('backToServices').onclick=()=>setWizardStep(3);
+$('backToServices').onclick=()=>{if(hasCurrentSignature()){const existingIndex=currentDraftId?db.reports.findIndex(x=>String(x.id)===String(currentDraftId)):-1;const alreadyFinalized=existingIndex>=0&&isFinalized(db.reports[existingIndex]);if(!alreadyFinalized&&!persistDocument(true))return;archiveMode='customers';archiveCustomer='';show('home');}else{setWizardStep(3);}};
 $('summaryHomeButton').onclick=()=>{try{autoSaveDraft();}finally{show('welcome');}};
 
 $('formHomeButton').addEventListener('click',()=>{try{autoSaveDraft();}finally{show('welcome');}});
@@ -705,11 +707,11 @@ $('saveQuickCustomer').onclick=()=>{
 if($('newBtn'))$('newBtn').onclick=fresh;if($('cancel'))$('cancel').onclick=()=>show('home');
 const serviceModal=$('serviceModal');serviceModal.hidden=true;serviceModal.classList.remove('open');
 const signatureModal=$('signatureModal'); signatureModal.hidden=true; signatureModal.classList.remove('open');
-function pos(e){let r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}canvas.onpointerdown=e=>{drawing=true;ink=true;canvas.setPointerCapture(e.pointerId);let p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y)};canvas.onpointermove=e=>{if(!drawing)return;let p=pos(e);ctx.lineWidth=4;ctx.lineCap='round';ctx.strokeStyle='#18212b';ctx.lineTo(p.x,p.y);ctx.stroke()};canvas.onpointerup=()=>drawing=false;canvas.onpointercancel=()=>drawing=false;function clearSig(){if(!canvas||!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);ink=false;signatureSaved=false;$('signatureStatus').textContent='× Noch nicht unterschrieben';$('signatureStatus').classList.remove('signed');$('openSignature').classList.remove('signatureDone');$('openSignature').textContent='✍ Unterschreiben'} $('clearSig').onclick=clearSig;
+function pos(e){let r=canvas.getBoundingClientRect();return {x:(e.clientX-r.left)*canvas.width/r.width,y:(e.clientY-r.top)*canvas.height/r.height}}canvas.onpointerdown=e=>{drawing=true;ink=true;canvas.setPointerCapture(e.pointerId);let p=pos(e);ctx.beginPath();ctx.moveTo(p.x,p.y)};canvas.onpointermove=e=>{if(!drawing)return;let p=pos(e);ctx.lineWidth=4;ctx.lineCap='round';ctx.strokeStyle='#18212b';ctx.lineTo(p.x,p.y);ctx.stroke()};canvas.onpointerup=()=>drawing=false;canvas.onpointercancel=()=>drawing=false;function clearSig(){if(!canvas||!ctx)return;ctx.clearRect(0,0,canvas.width,canvas.height);ink=false;signatureSaved=false;$('signatureStatus').textContent='× Noch nicht unterschrieben';$('signatureStatus').classList.remove('signed');$('openSignature').classList.remove('signatureDone');$('openSignature').textContent='✍ Unterschreiben';updateSummaryBottomNav();} $('clearSig').onclick=clearSig;
 function openSignature(){ const modal=$('signatureModal'); modal.hidden=false; modal.classList.add('open'); modal.setAttribute('aria-hidden','false'); }
 function closeSignature(){ const modal=$('signatureModal'); modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); modal.hidden=true; }
 $('openSignature').onclick=openSignature;$('cancelSignature').onclick=closeSignature;document.querySelectorAll('[data-close-signature]').forEach(el=>el.onclick=closeSignature);
-$('confirmSignature').onclick=()=>{if(!ink)return alert('Bitte zuerst unterschreiben.');signatureSaved=true;$('signatureStatus').textContent='✓ Unterschrift übernommen'+($('signer').value.trim()?' · '+$('signer').value.trim():'');$('signatureStatus').classList.add('signed');$('openSignature').classList.add('signatureDone');$('openSignature').textContent='✓ Unterschrift erledigt';closeSignature();};
+$('confirmSignature').onclick=()=>{if(!ink)return alert('Bitte zuerst unterschreiben.');signatureSaved=true;$('signatureStatus').textContent='✓ Unterschrift übernommen'+($('signer').value.trim()?' · '+$('signer').value.trim():'');$('signatureStatus').classList.add('signed');$('openSignature').classList.add('signatureDone');$('openSignature').textContent='✓ Unterschrift erledigt';updateSummaryBottomNav();closeSignature();};
 function collect(){return {id:currentDraftId||Date.now(),date:$('date').value,customer:$('customer').value,address:$('address').value,email:currentReportEmail.trim(),deliveryLocation,materials:enteredMaterials.map(m=>({...m})),services:[...$('serviceRows').querySelectorAll('.entry')].map(d=>({job:d.querySelector('.servicePickButton')?.dataset.value||'',description:d.querySelector('.descriptionv').value,hours:d.querySelector('.hoursv').value,start:d.querySelector('.startv').value,end:d.querySelector('.endv').value,pause:d.querySelector('.pausev').value})).filter(x=>Object.values(x).some(Boolean)),signature:signatureSaved&&ink?canvas.toDataURL('image/png'):null,signer:signatureSaved?$('signer').value:''}}
 
 function syncCustomerEmail(r){const customer=db.customers.find(c=>c.name===r.customer);if(customer&&r.email)customer.email=r.email;}
@@ -854,7 +856,7 @@ function archiveCard(r,buttonLabel){
   const created=stamp(r.createdAt||r.id),updated=stamp(r.updatedAt);
   const history=r.draft?[created?'Angelegt: '+created:'',updated?'Zuletzt bearbeitet: '+updated:''].filter(Boolean).join(' · '):'';
   const locked=isFinalized(r);
-  const action=buttonLabel||(locked?'PDF erstellen':'Bearbeiten');
+  const action=buttonLabel||(locked?(r.pdfCreated?'PDF anzeigen':'PDF erstellen'):'Bearbeiten');
   const signatureStatus=locked?'<span class="reportStatus reportStatusSigned">✓ Unterschrieben</span>':'<span class="reportStatus reportStatusUnsigned">× Nicht unterschrieben</span>';
   const pdfStatus=r.pdfCreated?'<span class="reportStatus reportStatusPdf">PDF erstellt</span>':'<span class="reportStatus reportStatusPending">PDF noch nicht erstellt</span>';
   return `<div class="archiveSwipeItem" data-archive-id="${r.id}"><button type="button" class="archiveDelete" aria-label="Liefernachweis löschen">×</button><div class="archiveCard"><div class="archiveCardMain"><b>${esc(r.customer||'Ohne Auftraggeber')}</b><small>${esc(new Date(r.date+'T12:00:00').toLocaleDateString('de-DE'))}${history?' · '+esc(history):''}</small><div class="reportStatusRow">${signatureStatus}${pdfStatus}</div></div><button class="soft" data-open-r="${r.id}">${action}</button></div></div>`;
@@ -1248,6 +1250,7 @@ function closePdfPreview(){
   $('pdfPreviewPages').innerHTML='';
   if(pdfPreviewUrl){URL.revokeObjectURL(pdfPreviewUrl);pdfPreviewUrl=null;}
   pdfPreviewBlob=null;
+  if(typeof renderArchive==='function')renderArchive();
 }
 $('closePdfPreview').onclick=closePdfPreview;
 async function createAndSavePdf(r){
