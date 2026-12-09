@@ -734,7 +734,7 @@ function persistDocument(silent=false){
   syncCustomerEmail(r);
   r.draft=false;
   r.finalized=!!r.signature;
-  r.pdf=false;
+  r.pdf=false;r.pdfCreated=false;r.pdfCreatedAt=null;
   r.createdAt=existing?.createdAt||r.id;
   r.updatedAt=Date.now();
   r.wizardStep=wizardStep;
@@ -854,9 +854,10 @@ function archiveCard(r,buttonLabel){
   const created=stamp(r.createdAt||r.id),updated=stamp(r.updatedAt);
   const history=r.draft?[created?'Angelegt: '+created:'',updated?'Zuletzt bearbeitet: '+updated:''].filter(Boolean).join(' · '):'';
   const locked=isFinalized(r);
-  const status=locked?'Unterschrieben · gesperrt':(r.draft?'Entwurf · weiterbearbeiten':'Gespeichert · bearbeitbar');
   const action=buttonLabel||(locked?'PDF erstellen':'Bearbeiten');
-  return `<div class="archiveSwipeItem" data-archive-id="${r.id}"><button type="button" class="archiveDelete" aria-label="Liefernachweis löschen">×</button><div class="archiveCard"><div><b>${esc(r.customer||'Ohne Auftraggeber')}</b><small>${esc(new Date(r.date+'T12:00:00').toLocaleDateString('de-DE'))} · ${status}${history?' · '+esc(history):''}</small></div><button class="soft" data-open-r="${r.id}">${action}</button></div></div>`;
+  const signatureStatus=locked?'<span class="reportStatus reportStatusSigned">✓ Unterschrieben</span>':'<span class="reportStatus reportStatusUnsigned">× Nicht unterschrieben</span>';
+  const pdfStatus=r.pdfCreated?'<span class="reportStatus reportStatusPdf">PDF erstellt</span>':'<span class="reportStatus reportStatusPending">PDF noch nicht erstellt</span>';
+  return `<div class="archiveSwipeItem" data-archive-id="${r.id}"><button type="button" class="archiveDelete" aria-label="Liefernachweis löschen">×</button><div class="archiveCard"><div class="archiveCardMain"><b>${esc(r.customer||'Ohne Auftraggeber')}</b><small>${esc(new Date(r.date+'T12:00:00').toLocaleDateString('de-DE'))}${history?' · '+esc(history):''}</small><div class="reportStatusRow">${signatureStatus}${pdfStatus}</div></div><button class="soft" data-open-r="${r.id}">${action}</button></div></div>`;
 }
 function bindArchiveCards(){
   document.querySelectorAll('[data-open-r]').forEach(b=>b.onclick=(event)=>{event.preventDefault();event.stopPropagation();event.stopImmediatePropagation();let r=db.reports.find(x=>String(x.id)===b.dataset.openR);if(!r)return;if(isFinalized(r)){openPdfPreview(r);}else{openDraft(r);setWizardStep(Number(r.wizardStep)||2);show('form');}});
@@ -1161,6 +1162,13 @@ async function makePdf(r){
   drawSignatureBlock(page);
   return await pdf.save();
 }
+function markPdfCreated(r){
+  if(!r)return;
+  r.pdfCreated=true;
+  r.pdfCreatedAt=Date.now();
+  const index=db.reports.findIndex(item=>String(item.id)===String(r.id));
+  if(index>=0){db.reports[index]={...db.reports[index],pdfCreated:true,pdfCreatedAt:r.pdfCreatedAt};save();}
+}
 function cleanCustomerFilePart(value){
   return String(value||'').trim()
     .replace(/\b(GmbH\s*&\s*Co\.\s*KG|GmbH\s*&\s*Co\.?\s*KG|g\.?GmbH|GmbH|g\.Gmb\.H\.|mbH|AG|KG|OHG|UG(?:\s*\(haftungsbeschränkt\))?|KGaA|Ltd\.?|Limited|Inc\.?|Corporation|Corp\.?|PLC|e\.?K\.?|e\.?V\.)\b/gi,'')
@@ -1173,23 +1181,23 @@ function pdfFileName(r){
   const date=String(createdDate.getDate()).padStart(2,'0')+'.'+String(createdDate.getMonth()+1).padStart(2,'0')+'.'+createdDate.getFullYear();
   return `${customer} - LN ${date}.pdf`;
 }
-function savePreviewPdf(r){
+async function savePreviewPdf(r){
   if(!pdfPreviewBlob){alert('Die PDF-Datei ist noch nicht bereit. Bitte öffne die Vorschau erneut.');return;}
   const filename=pdfFileName(r);
   const file=new File([pdfPreviewBlob],filename,{type:'application/pdf'});
   // Auf iPad/iPhone öffnet die Teilen-Funktion den iOS-Dialog „In Dateien sichern“.
   if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
-    navigator.share({files:[file]}).catch(error=>{if(error&&error.name!=='AbortError')alert('Das Speichern wurde nicht abgeschlossen: '+error.message)});
+    try{await navigator.share({files:[file]});markPdfCreated(r);}catch(error){if(error&&error.name!=='AbortError')alert('Das Speichern wurde nicht abgeschlossen: '+error.message)}
     return;
   }
   // Browser mit nativem Dateiauswahldialog können den Speicherort direkt wählen lassen.
   if(window.showSaveFilePicker){
-    (async()=>{try{const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:'PDF-Dokument',accept:{'application/pdf':['.pdf']}}]});const writable=await handle.createWritable();await writable.write(pdfPreviewBlob);await writable.close();}catch(error){if(error&&error.name!=='AbortError')alert('Das PDF konnte nicht gespeichert werden: '+error.message)}})();
+    try{const handle=await window.showSaveFilePicker({suggestedName:filename,types:[{description:'PDF-Dokument',accept:{'application/pdf':['.pdf']}}]});const writable=await handle.createWritable();await writable.write(pdfPreviewBlob);await writable.close();markPdfCreated(r);}catch(error){if(error&&error.name!=='AbortError')alert('Das PDF konnte nicht gespeichert werden: '+error.message)}
     return;
   }
-  const url=URL.createObjectURL(pdfPreviewBlob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);
+  const url=URL.createObjectURL(pdfPreviewBlob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();markPdfCreated(r);setTimeout(()=>URL.revokeObjectURL(url),3000);
 }
-async function downloadPdf(r){try{let bytes=await makePdf(r);let blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=pdfFileName(r);a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}catch(e){alert('PDF konnte nicht erstellt werden: '+e.message)}}
+async function downloadPdf(r){try{let bytes=await makePdf(r);markPdfCreated(r);let blob=new Blob([bytes],{type:'application/pdf'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=pdfFileName(r);a.click();setTimeout(()=>URL.revokeObjectURL(url),1500)}catch(e){alert('PDF konnte nicht erstellt werden: '+e.message)}}
 function validateDocument(r){if(!r.customer){alert('Bitte einen Auftraggeber auswählen.');return false;}if(!r.materials.length&&!r.services.length){alert('Bitte mindestens ein Material oder eine Zusatzleistung eintragen.');return false;}return true}
 async function renderPdfPreviewPages(bytes){
   const host=$('pdfPreviewPages');
@@ -1230,7 +1238,7 @@ async function openPdfPreview(r){
     $('pdfPreviewModal').setAttribute('aria-hidden','false');
     $('pdfPreviewModal').classList.add('open');
     await renderPdfPreviewPages(bytes);
-    $('downloadPreviewPdf').onclick=async()=>{if(!isFinalized(r)&&!persistDocument(true))return;await savePreviewPdf(r);};
+    $('downloadPreviewPdf').onclick=async()=>{if(!isFinalized(r)){if(!persistDocument(true))return;r=db.reports.find(item=>String(item.id)===String(currentDraftId))||r;}await savePreviewPdf(r);};
   }catch(e){alert('PDF konnte nicht erstellt werden: '+e.message)}
 }
 function closePdfPreview(){
@@ -1251,6 +1259,7 @@ async function createAndSavePdf(r){
     // iPad/iPhone: direkt den iOS-Teilen-Dialog öffnen; dort „In Dateien sichern“ wählen.
     if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){
       await navigator.share({files:[file]});
+      markPdfCreated(r);
       return;
     }
     // Unterstützte Browser: nativen Dialog zur Wahl des Speicherorts öffnen.
@@ -1262,12 +1271,14 @@ async function createAndSavePdf(r){
       const writable=await handle.createWritable();
       await writable.write(blob);
       await writable.close();
+      markPdfCreated(r);
       return;
     }
     // Fallback für Browser ohne Teilen- oder Dateiauswahldialog.
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
     a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+    markPdfCreated(r);
     setTimeout(()=>URL.revokeObjectURL(url),3000);
   }catch(e){
     if(e&&e.name!=='AbortError')alert('PDF konnte nicht erstellt oder gespeichert werden: '+e.message);
