@@ -669,7 +669,17 @@ function updateEmailStatus(){const button=$('signatureEmailStatus');if(!button)r
 $('reportSummary').addEventListener('input',event=>{if(event.target.id==='reportEmail'){currentReportEmail=event.target.value;updateEmailStatus();scheduleAutoSave();}});
 $('signatureEmailStatus').onclick=()=>{const input=$('reportEmail');if(input){input.focus();input.scrollIntoView({behavior:'smooth',block:'center'});}};
 $('toSummary').onclick=()=>{renderReportSummary();updateEmailStatus();setWizardStep(4)};
-$('backToServices').onclick=()=>{if(hasCurrentSignature()){const existingIndex=currentDraftId?db.reports.findIndex(x=>String(x.id)===String(currentDraftId)):-1;const alreadyFinalized=existingIndex>=0&&isFinalized(db.reports[existingIndex]);if(!alreadyFinalized&&!persistDocument(true))return;archiveMode='customers';archiveCustomer='';show('home');}else{setWizardStep(3);}};
+$('backToServices').onclick=(event)=>{
+  event.preventDefault(); event.stopPropagation();
+  const signedNow=!!(signatureSaved&&ink) || $('signatureStatus')?.classList.contains('signed') || $('openSignature')?.classList.contains('signatureDone');
+  if(signedNow){
+    const existingIndex=currentDraftId?db.reports.findIndex(x=>String(x.id)===String(currentDraftId)):-1;
+    const existing=existingIndex>=0?db.reports[existingIndex]:null;
+    if(!isFinalized(existing) && !persistDocument(true)) return;
+    archiveMode='customers'; archiveCustomer=''; show('home'); return;
+  }
+  setWizardStep(3);
+};
 $('summaryHomeButton').onclick=()=>{try{autoSaveDraft();}finally{show('welcome');}};
 
 $('formHomeButton').addEventListener('click',()=>{try{autoSaveDraft();}finally{show('welcome');}});
@@ -1233,6 +1243,8 @@ async function openPdfPreview(r){
     const bytes=await makePdf(r);
     if(pdfPreviewUrl)URL.revokeObjectURL(pdfPreviewUrl);
     pdfPreviewBlob=new Blob([bytes],{type:'application/pdf'});
+    // PDF erfolgreich erzeugt: Status direkt am abgeschlossenen Nachweis sichern.
+    if(isFinalized(r)){ markPdfCreated(r); r=db.reports.find(item=>String(item.id)===String(r.id))||r; }
     pdfPreviewUrl=URL.createObjectURL(pdfPreviewBlob);
     $('pdfPreviewTitle').textContent=pdfFileName(r);
     $('closePdfPreview').textContent=isFinalized(r)?'Zurück zu Nachweisen':'Zurück zur Bearbeitung';
