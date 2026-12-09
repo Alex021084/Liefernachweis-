@@ -78,3 +78,12 @@ Beim Übernehmen der Menge wird der Status der sichtbaren Checkbox „Material g
 
 ## Status-Schalter neu aufgebaut
 Der native HTML-Checkbox-Schalter wurde vollständig durch einen iOS-freundlichen, zustandsgesteuerten Button ersetzt. Der Button zeigt den aktiven Status sichtbar grün an und speichert den Status direkt in der Materialposition. Dadurch hängt die Zuordnung nicht mehr von Safari-Checkbox-Events ab.
+
+
+## Kunden-E-Mail-Adresse
+- Kundenstammdaten enthalten jetzt eine E-Mail-Adresse; bestehende Kunden können über „Bearbeiten“ ergänzt werden.
+- Beim Auswählen eines Kunden wird die hinterlegte Adresse in den Liefernachweis übernommen.
+- In der Zusammenfassung kann die E-Mail-Adresse ergänzt oder geändert werden.
+- Im Unterschriftsbereich zeigt eine rote Schaltfläche eine fehlende Adresse an und springt zum Eingabefeld; mit Adresse wird sie grün und zeigt die E-Mail-Adresse.
+- Neu eingetragene Adressen werden beim automatischen bzw. manuellen Speichern auch in den Kundenstammdaten aktualisiert.
+- Die E-Mail-Adresse wird unter der Kundenanschrift im PDF ausgegeben.

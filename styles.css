@@ -2294,3 +2294,11 @@ canvas, .signaturePad, .signatureCanvas{
   background:#fff!important;
   box-shadow:0 2px 10px #0002!important;
 }
+
+
+/* E-Mail-Adresse in Stammdaten, Zusammenfassung und Unterschriftsbereich */
+.summaryEmailField{display:block;margin-top:8px;font-size:.92rem;font-weight:700;color:#344054}
+.summaryEmailField input{display:block;width:100%;margin-top:5px;padding:11px 12px;border:1px solid #d5dce2;border-radius:10px;background:#fff;font:inherit;font-weight:400;color:#202833;box-sizing:border-box}
+.emailStatusButton{display:block;width:100%;margin-top:14px;padding:14px 12px;border:1px solid;border-radius:14px;font:inherit;font-weight:800;text-align:center;overflow-wrap:anywhere}
+.emailStatusButton.emailMissing{background:#fff7f7;border-color:#efb8b8;color:#ad3030}
+.emailStatusButton.emailPresent{background:#edf8f0;border-color:#b9dfc4;color:#287143}

@@ -1,4 +1,4 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#f3f5f7"><title>Dählmann – Liefernachweis</title><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css?v=187"><style>
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#f3f5f7"><title>Dählmann – Liefernachweis</title><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css?v=188"><style>
 #appAlertModal[hidden]{display:none!important}
 #appAlertModal:not([hidden]){position:fixed!important;inset:0!important;z-index:99999!important;display:flex!important;align-items:center!important;justify-content:center!important;padding:22px!important;background:rgba(24,31,40,.56)!important;-webkit-backdrop-filter:blur(7px)!important;backdrop-filter:blur(7px)!important}
 #appAlertModal .appAlertBackdrop{position:absolute!important;inset:0!important}
@@ -174,6 +174,7 @@
         <h3>Unterschrift Auftraggeber</h3>
         <p>Mit der Unterschrift bestätigt der Auftraggeber die oben angezeigten Angaben.</p>
       </section>
+      <button type="button" id="signatureEmailStatus" class="emailStatusButton emailMissing">E-Mail-Adresse noch nicht hinterlegt</button>
       <div id="signatureStatus" class="signatureStatusNotice">× Noch nicht unterschrieben</div>
       <button type="button" class="signatureActionButton" id="openSignature">✍ Unterschreiben</button>
       <div class="finishActions summaryFinishActions">
@@ -197,7 +198,7 @@
     </div>
   </div>
 </section>
-<section id="customers" class="screen"><div class="panel"><h2>Kunden verwalten</h2><label>Kundenname<input id="newCustomer" placeholder="Firma / Auftraggeber"></label><label>Anschrift<textarea id="newAddress" rows="2"></textarea></label><button class="primary" id="saveCustomer">Kunden speichern</button></div><div id="customerList" class="stack"></div><button class="soft back">Zurück</button></section>
+<section id="customers" class="screen"><div class="panel"><h2>Kunden verwalten</h2><label>Kundenname<input id="newCustomer" placeholder="Firma / Auftraggeber"></label><label>Anschrift<textarea id="newAddress" rows="2"></textarea></label><label>E-Mail-Adresse<input id="newCustomerEmail" type="email" placeholder="name@firma.de" autocomplete="email"></label><button class="primary" id="saveCustomer">Kunden speichern</button></div><div id="customerList" class="stack"></div><button class="soft back">Zurück</button></section>
 <section id="deliveryMaterials" class="screen"><div class="panel"><h2>Liefermaterial verwalten</h2><label>Materialbezeichnung<input id="newDeliveryMaterial" placeholder="z. B. Sand SE gesiebt"></label><button class="primary" id="saveDeliveryMaterial">Liefermaterial speichern</button></div><div id="deliveryMaterialsList" class="stack"></div><button class="soft back">Zurück</button></section>
 <section id="haulMaterials" class="screen"><div class="panel"><h2>Abfuhrmaterial verwalten</h2><label>Materialbezeichnung<input id="newHaulMaterial" placeholder="z. B. Boden, Bauschutt"></label><button class="primary" id="saveHaulMaterial">Abfuhrmaterial speichern</button></div><div id="haulMaterialsList" class="stack"></div><button class="soft back">Zurück</button></section>
 <section id="services" class="screen"><div class="panel"><h2>Leistungen verwalten</h2><label>Leistungsbezeichnung<input id="newService" placeholder="z. B. Radlader, Sieben, Waschen"></label><button class="primary" id="saveService">Leistung speichern</button></div><div id="servicesList" class="stack"></div><button class="soft back">Zurück</button></section>
@@ -207,6 +208,7 @@
       <h2 id="quickCustomerTitle">Kunde hinzufügen</h2>
       <label>Kundenname<input id="quickCustomerName" type="text" placeholder="Firma / Auftraggeber" autocomplete="organization"></label>
       <label>Anschrift<textarea id="quickCustomerAddress" rows="3" placeholder="Straße, PLZ Ort" autocomplete="street-address"></textarea></label>
+      <label>E-Mail-Adresse<input id="quickCustomerEmail" type="email" placeholder="name@firma.de" autocomplete="email"></label>
       <div class="quickAddActions">
         <button type="button" class="soft" id="cancelQuickCustomer">Abbrechen</button>
         <button type="button" class="primary" id="saveQuickCustomer">Kunden speichern</button>
@@ -271,7 +273,7 @@
     </div>
   </div>
 </main><script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js?v=20261127-continuation-date"></script><script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script><script src="app.js?v=20261209-customer-email"></script><script>
 (function(){
   document.addEventListener('click', function(event){
     var button = event.target && event.target.closest ? event.target.closest('#goNew') : null;

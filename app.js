@@ -49,7 +49,8 @@ $('masterBackButton').onclick=()=>show('welcome');
 $('goNew').onclick=fresh;$('goDeliveries').onclick=()=>show('home');$('goMaster').onclick=()=>show('master');$('archiveHomeButton').addEventListener('click',()=>show('welcome'));document.querySelectorAll('.back').forEach(b=>b.onclick=()=>show(b.closest('#master')?'welcome':'master'));
 function fillSelect(el,items,placeholder){el.innerHTML=`<option value="">${placeholder}</option>`+items.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}
 function renderCustomers(){
-  $('customerList').innerHTML=db.customers.map((c,i)=>`<div class="archiveCard sortableCard swipeRow" data-sort-index="${i}"><div class="swipeContent"><span class="dragGrip" aria-label="Gedrückt halten und verschieben" title="Gedrückt halten und verschieben"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><b>${esc(c.name)}</b><small>${esc(c.address)}</small></div></div><button class="remove swipeDelete" data-del-c="${i}" aria-label="Kunde löschen">Löschen</button></div>`).join('')||'<p class="hint">Noch keine Kunden angelegt.</p>';
+  $('customerList').innerHTML=db.customers.map((c,i)=>`<div class="archiveCard sortableCard swipeRow" data-sort-index="${i}"><div class="swipeContent"><span class="dragGrip" aria-label="Gedrückt halten und verschieben" title="Gedrückt halten und verschieben"><i></i><i></i><i></i><i></i><i></i><i></i></span><div><b>${esc(c.name)}</b><small>${esc(c.address)}</small>${c.email?`<small>${esc(c.email)}</small>`:''}</div></div><button type="button" class="soft customerEditButton" data-edit-c="${i}">Bearbeiten</button><button class="remove swipeDelete" data-del-c="${i}" aria-label="Kunde löschen">Löschen</button></div>`).join('')||'<p class="hint">Noch keine Kunden angelegt.</p>';
+  document.querySelectorAll('[data-edit-c]').forEach(b=>b.onclick=()=>{const index=Number(b.dataset.editC),c=db.customers[index];if(!c)return;editingCustomerIndex=index;$('quickCustomerTitle').textContent='Kundendaten bearbeiten';$('quickCustomerName').value=c.name||'';$('quickCustomerAddress').value=c.address||'';$('quickCustomerEmail').value=c.email||'';openQuickModal('quickCustomerModal');});
   document.querySelectorAll('[data-del-c]').forEach(b=>b.onclick=()=>{
     const index=+b.dataset.delC, customer=db.customers[index];
     if(!customer)return;
@@ -182,11 +183,12 @@ function finishLongPressSort(event){
 document.addEventListener('pointerup',finishLongPressSort);
 document.addEventListener('pointercancel',finishLongPressSort);
 
-$('saveCustomer').onclick=()=>{let name=$('newCustomer').value.trim();if(!name)return alert('Bitte einen Kundennamen eingeben.');db.customers.push({name,address:$('newAddress').value.trim()});$('newCustomer').value='';$('newAddress').value='';save();renderCustomers()};
+$('saveCustomer').onclick=()=>{let name=$('newCustomer').value.trim();if(!name)return alert('Bitte einen Kundennamen eingeben.');const email=$('newCustomerEmail').value.trim();if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert('Bitte eine gültige E-Mail-Adresse eingeben.');db.customers.push({name,address:$('newAddress').value.trim(),email});$('newCustomer').value='';$('newAddress').value='';$('newCustomerEmail').value='';save();renderCustomers()};
 $('saveDeliveryMaterial').onclick=()=>{let m=$('newDeliveryMaterial').value.trim();if(!m)return;db.deliveryMaterials=db.deliveryMaterials||[];if(db.deliveryMaterials.includes(m))return alert('Dieses Liefermaterial ist bereits vorhanden.');db.deliveryMaterials.push(m);$('newDeliveryMaterial').value='';save();renderDeliveryMaterials()};
 $('saveHaulMaterial').onclick=()=>{let m=$('newHaulMaterial').value.trim();if(!m)return;db.haulMaterials=db.haulMaterials||[];if(db.haulMaterials.includes(m))return alert('Dieses Abfuhrmaterial ist bereits vorhanden.');db.haulMaterials.push(m);$('newHaulMaterial').value='';save();renderHaulMaterials()};
 $('saveService').onclick=()=>{let v=$('newService').value.trim();if(!v)return;db.services=db.services||[];if(db.services.includes(v))return alert('Diese Leistung ist bereits vorhanden.');db.services.push(v);$('newService').value='';save();renderServices()};
 
+let editingCustomerIndex=null;
 let quickMaterialType='delivery';
 function openQuickMaterial(type){
   quickMaterialType=type;
@@ -215,6 +217,7 @@ let activeMaterialType='delivery';
 let pendingMaterialName='';
 let materialSessionEntries=[];
 let enteredMaterials=[];
+let currentReportEmail='';
 let currentDraftId=null;
 let autoSaveTimer=null;
 let autoSaveBusy=false;
@@ -225,6 +228,7 @@ function autoSaveDraft(){
   if(!hasStarted)return;
   try{
     const r=collect();
+    syncCustomerEmail(r);
     r.id=currentDraftId||Date.now();
     const existing=db.reports.find(x=>String(x.id)===String(r.id));
     if(isFinalized(existing))return;
@@ -657,15 +661,18 @@ function renderReportSummary(){
   const mats=materialTotals(),delivered=mats.filter(m=>m.type==='delivery'),stock=mats.filter(m=>m.type==='stock'),haulDisposed=mats.filter(m=>m.type==='haul_disposed'),disposed=mats.filter(m=>m.type==='disposed'),hauled=mats.filter(m=>m.type==='haul');
   const block=(title,list,cls)=>list.length?`<section class="summaryBlock ${cls}"><h3>${title}</h3>${list.map(m=>`<div class="summaryLine"><b>${esc(m.name)}${m.includeDateTime?`<small class="materialDateStamp">${esc(formatMaterialDateTime(m.date,m.time))}</small>`:''}</b><span>${formatQuantity(m.qty)} ${m.unit==='to'?'to':'m³'}</span></div>`).join('')}</section>`:'';
   const services=r.services.map(s=>`<div class="summaryService"><b>${esc(s.job||'Leistung')}</b>${s.description?`<div>${esc(s.description)}</div>`:''}<small>${esc(s.hours||'—')} Std. · ${esc(s.start||'—')} bis ${esc(s.end||'—')} · Pause ${esc(s.pause||'0')} Min.</small></div>`).join('');
-  el.innerHTML=`<div class="summaryMeta"><b>${esc(r.customer||'—')}</b><div>${esc(r.address||'')}</div><div>Datum: ${esc(r.date||'—')}</div>${r.deliveryLocation?`<div>Lieferort: ${esc(r.deliveryLocation)}</div>`:''}</div>${block('Material geliefert',delivered,'deliveryGroup')}${block('Material ab Grube/Lager',stock,'deliveryGroup')}${block('Material abgefahren und entsorgt',haulDisposed,'haulGroup')}${block('Material entsorgt',disposed,'haulGroup')}${block('Material abgefahren',hauled,'haulGroup')}${services?`<section class="summaryBlock"><h3>Zusatzleistungen</h3>${services}</section>`:'<p class="hint">Keine Zusatzleistungen erfasst.</p>'}`;
+  el.innerHTML=`<div class="summaryMeta"><b>${esc(r.customer||'—')}</b><div>${esc(r.address||'')}</div><label class="summaryEmailField">E-Mail-Adresse<input id="reportEmail" type="email" value="${esc(r.email||'')}" placeholder="E-Mail-Adresse eintragen" autocomplete="email"></label><div>Datum: ${esc(r.date||'—')}</div>${r.deliveryLocation?`<div>Lieferort: ${esc(r.deliveryLocation)}</div>`:''}</div>${block('Material geliefert',delivered,'deliveryGroup')}${block('Material ab Grube/Lager',stock,'deliveryGroup')}${block('Material abgefahren und entsorgt',haulDisposed,'haulGroup')}${block('Material entsorgt',disposed,'haulGroup')}${block('Material abgefahren',hauled,'haulGroup')}${services?`<section class="summaryBlock"><h3>Zusatzleistungen</h3>${services}</section>`:'<p class="hint">Keine Zusatzleistungen erfasst.</p>'}`;
 }
-$('toSummary').onclick=()=>{renderReportSummary();setWizardStep(4)};
+function updateEmailStatus(){const button=$('signatureEmailStatus');if(!button)return;const email=currentReportEmail.trim();button.textContent=email?`✓ ${email}`:'E-Mail-Adresse noch nicht hinterlegt';button.classList.toggle('emailMissing',!email);button.classList.toggle('emailPresent',!!email);}
+$('reportSummary').addEventListener('input',event=>{if(event.target.id==='reportEmail'){currentReportEmail=event.target.value;updateEmailStatus();scheduleAutoSave();}});
+$('signatureEmailStatus').onclick=()=>{const input=$('reportEmail');if(input){input.focus();input.scrollIntoView({behavior:'smooth',block:'center'});}};
+$('toSummary').onclick=()=>{renderReportSummary();updateEmailStatus();setWizardStep(4)};
 $('backToServices').onclick=()=>setWizardStep(3);
 $('summaryHomeButton').onclick=()=>{try{autoSaveDraft();}finally{show('welcome');}};
 
 $('formHomeButton').addEventListener('click',()=>{try{autoSaveDraft();}finally{show('welcome');}});
-function fresh(){ if(autoSaveTimer)clearTimeout(autoSaveTimer);currentDraftId=null;setAutoSaveStatus('Noch kein Entwurf begonnen'); $('date').value=localDateValue();updateDateDisplay();fillSelect($('customer'),db.customers.map(c=>c.name),'Auftraggeber wählen');$('address').value='';enteredMaterials=[];materialSessionEntries=[];deliveryLocation='';temporaryDeliveryLocation='';materialDeliveryRequested=false;$('materialRows').innerHTML='<p class="hint">Noch keine Materialien erfasst.</p>';$('serviceRows').innerHTML='';$('signer').value='';clearSig();closeSignature();setWizardStep(1);show('form')}
-$('customer').onchange=()=>{let c=db.customers.find(c=>c.name===$('customer').value);$('address').value=c?.address||'';scheduleAutoSave()};
+function fresh(){ if(autoSaveTimer)clearTimeout(autoSaveTimer);currentDraftId=null;currentReportEmail='';setAutoSaveStatus('Noch kein Entwurf begonnen'); $('date').value=localDateValue();updateDateDisplay();fillSelect($('customer'),db.customers.map(c=>c.name),'Auftraggeber wählen');$('address').value='';enteredMaterials=[];materialSessionEntries=[];deliveryLocation='';temporaryDeliveryLocation='';materialDeliveryRequested=false;$('materialRows').innerHTML='<p class="hint">Noch keine Materialien erfasst.</p>';$('serviceRows').innerHTML='';$('signer').value='';clearSig();closeSignature();setWizardStep(1);show('form')}
+$('customer').onchange=()=>{let c=db.customers.find(c=>c.name===$('customer').value);$('address').value=c?.address||'';currentReportEmail=c?.email||'';scheduleAutoSave()};
 function openQuickModal(id){
   const modal=$(id);modal.hidden=false;modal.setAttribute('aria-hidden','false');
 }
@@ -673,7 +680,7 @@ function closeQuickModal(id){
   const modal=$(id);modal.hidden=true;modal.setAttribute('aria-hidden','true');
 }
 $('openQuickCustomer').onclick=()=>{
-  $('quickCustomerName').value='';$('quickCustomerAddress').value='';
+  editingCustomerIndex=null;$('quickCustomerTitle').textContent='Kunde hinzufügen';$('quickCustomerName').value='';$('quickCustomerAddress').value='';$('quickCustomerEmail').value='';
   openQuickModal('quickCustomerModal');
   setTimeout(()=> $('quickCustomerName').focus(),50);
 };
@@ -682,15 +689,17 @@ document.querySelectorAll('[data-close-quick-customer]').forEach(el=>el.onclick=
 $('saveQuickCustomer').onclick=()=>{
   const name=$('quickCustomerName').value.trim();
   const address=$('quickCustomerAddress').value.trim();
+  const email=$('quickCustomerEmail').value.trim();
+  if(email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return alert('Bitte eine gültige E-Mail-Adresse eingeben.');
   if(!name)return alert('Bitte einen Kundennamen eingeben.');
-  const existing=db.customers.find(c=>c.name.toLocaleLowerCase()===name.toLocaleLowerCase());
+  const existing=db.customers.find((c,i)=>i!==editingCustomerIndex&&c.name.toLocaleLowerCase()===name.toLocaleLowerCase());
   if(existing)return alert('Dieser Kunde ist bereits in den Stammdaten vorhanden.');
-  db.customers.push({name,address});
+  if(editingCustomerIndex!==null){db.customers[editingCustomerIndex]={...db.customers[editingCustomerIndex],name,address,email};editingCustomerIndex=null;}else db.customers.push({name,address,email});
   save();
   fillSelect($('customer'),db.customers.map(c=>c.name),'Auftraggeber wählen');
-  $('customer').value=name;
-  $('address').value=address;
+  if($('customer').value===name||!$('customer').value){$('customer').value=name;$('address').value=address;currentReportEmail=email;}
   closeQuickModal('quickCustomerModal');
+  if($('customers').classList.contains('active'))renderCustomers();
 };
 
 if($('newBtn'))$('newBtn').onclick=fresh;if($('cancel'))$('cancel').onclick=()=>show('home');
@@ -701,12 +710,13 @@ function openSignature(){ const modal=$('signatureModal'); modal.hidden=false; m
 function closeSignature(){ const modal=$('signatureModal'); modal.classList.remove('open'); modal.setAttribute('aria-hidden','true'); modal.hidden=true; }
 $('openSignature').onclick=openSignature;$('cancelSignature').onclick=closeSignature;document.querySelectorAll('[data-close-signature]').forEach(el=>el.onclick=closeSignature);
 $('confirmSignature').onclick=()=>{if(!ink)return alert('Bitte zuerst unterschreiben.');signatureSaved=true;$('signatureStatus').textContent='✓ Unterschrift übernommen'+($('signer').value.trim()?' · '+$('signer').value.trim():'');$('signatureStatus').classList.add('signed');$('openSignature').classList.add('signatureDone');$('openSignature').textContent='✓ Unterschrift erledigt';closeSignature();};
-function collect(){return {id:currentDraftId||Date.now(),date:$('date').value,customer:$('customer').value,address:$('address').value,deliveryLocation,materials:enteredMaterials.map(m=>({...m})),services:[...$('serviceRows').querySelectorAll('.entry')].map(d=>({job:d.querySelector('.servicePickButton')?.dataset.value||'',description:d.querySelector('.descriptionv').value,hours:d.querySelector('.hoursv').value,start:d.querySelector('.startv').value,end:d.querySelector('.endv').value,pause:d.querySelector('.pausev').value})).filter(x=>Object.values(x).some(Boolean)),signature:signatureSaved&&ink?canvas.toDataURL('image/png'):null,signer:signatureSaved?$('signer').value:''}}
+function collect(){return {id:currentDraftId||Date.now(),date:$('date').value,customer:$('customer').value,address:$('address').value,email:currentReportEmail.trim(),deliveryLocation,materials:enteredMaterials.map(m=>({...m})),services:[...$('serviceRows').querySelectorAll('.entry')].map(d=>({job:d.querySelector('.servicePickButton')?.dataset.value||'',description:d.querySelector('.descriptionv').value,hours:d.querySelector('.hoursv').value,start:d.querySelector('.startv').value,end:d.querySelector('.endv').value,pause:d.querySelector('.pausev').value})).filter(x=>Object.values(x).some(Boolean)),signature:signatureSaved&&ink?canvas.toDataURL('image/png'):null,signer:signatureSaved?$('signer').value:''}}
 
+function syncCustomerEmail(r){const customer=db.customers.find(c=>c.name===r.customer);if(customer&&r.email)customer.email=r.email;}
 function persistDraft(){
   const r=collect();
   if(!r.customer){alert('Bitte zuerst einen Auftraggeber auswählen.');return false;}
-  r.draft=true;r.pdf=false;
+  syncCustomerEmail(r);r.draft=true;r.pdf=false;
   if(currentDraftId){const i=db.reports.findIndex(x=>String(x.id)===String(currentDraftId));if(i>=0)db.reports[i]=r;else db.reports.push(r);}
   else {db.reports.push(r);currentDraftId=r.id;}
   save();renderArchive();alert('Zwischenstand wurde gespeichert. Du kannst den Liefernachweis später unter „Liefernachweise“ öffnen und weiterbearbeiten.');return true;
@@ -721,6 +731,7 @@ function persistDocument(silent=false){
     alert('Dieser Liefernachweis ist bereits unterschrieben und gesperrt. Es kann nur noch eine PDF erstellt werden.');
     return false;
   }
+  syncCustomerEmail(r);
   r.draft=false;
   r.finalized=!!r.signature;
   r.pdf=false;
@@ -747,6 +758,7 @@ function openDraft(r){
   $('customer').value=r.customer||'';
   $('date').value=r.date||localDateValue();updateDateDisplay();
   $('address').value=r.address||'';
+  currentReportEmail=(r.email||db.customers.find(c=>c.name===r.customer)?.email||'');
   const owner=db.customers.find(c=>c.name===r.customer);
   deliveryLocation=r.deliveryLocation||'';temporaryDeliveryLocation=deliveryLocation;materialDeliveryRequested=(r.materials||[]).some(m=>m.type==='delivery');
   enteredMaterials=(r.materials||[]).map(m=>({...m}));materialSessionEntries=[];
@@ -760,7 +772,7 @@ function openDraft(r){
     img.onload=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);ctx.drawImage(img,0,0,canvas.width,canvas.height);ink=true;signatureSaved=true;$('signatureStatus').textContent='✓ Unterschrift übernommen'+($('signer').value.trim()?' · '+$('signer').value.trim():'');$('signatureStatus').classList.add('signed');$('openSignature').classList.add('signatureDone');$('openSignature').textContent='✓ Unterschrift erledigt';};
     img.src=r.signature;
   }
-  closeSignature();setWizardStep(Number(r.wizardStep)||2);setAutoSaveStatus('✓ Entwurf geladen');show('form');
+  closeSignature();if(Number(r.wizardStep)===4){renderReportSummary();updateEmailStatus();}setWizardStep(Number(r.wizardStep)||2);setAutoSaveStatus('✓ Entwurf geladen');show('form');
 }
 let pdfPreviewUrl=null; let pdfPreviewBlob=null; let archiveMode='customers',archiveCustomer='';
 
@@ -1074,6 +1086,7 @@ async function makePdf(r){
   draw(dateText,W-M-150,y,9,true,C.ink,150);
   y-=17;
   (r.address||'').split(/\n/).filter(Boolean).slice(0,3).forEach(s=>{draw(s,M,y,9,false,C.ink,290);y-=13});
+  if(r.email){draw(r.email,M,y,9,false,C.ink,290);y-=13;}
   y-=12;
   y-=12;
 
