@@ -8,7 +8,7 @@
 - `manifest.json` – Web-App-Manifest
 
 ## Bereitstellung
-Alle fünf Dateien gemeinsam in denselben Webserver-Ordner hochladen und anschließend `index.html` öffnen.
+Die Dateien `index.html`, `app.js`, `styles.css`, `logo.png` und `manifest.json` gemeinsam in denselben Webserver-Ordner hochladen und anschließend `index.html` öffnen. `README.md` dient als Projektdokumentation.
 
 Die Anwendung lädt die benötigte PDF-Bibliothek weiterhin extern über das in `index.html` eingebundene CDN.
 
@@ -87,3 +87,15 @@ Der native HTML-Checkbox-Schalter wurde vollständig durch einen iOS-freundliche
 - Im Unterschriftsbereich zeigt eine rote Schaltfläche eine fehlende Adresse an und springt zum Eingabefeld; mit Adresse wird sie grün und zeigt die E-Mail-Adresse.
 - Neu eingetragene Adressen werden beim automatischen bzw. manuellen Speichern auch in den Kundenstammdaten aktualisiert.
 - Die E-Mail-Adresse wird unter der Kundenanschrift im PDF ausgegeben.
+
+
+## Kundenverwaltung – Korrektur der Löschfunktion
+- Die Schaltfläche „Bearbeiten“ ist jetzt Bestandteil der verschiebbaren Kundenkarte.
+- Die rote Löschfläche liegt vollständig hinter der Kundenkarte und ist im Ruhezustand nicht sichtbar.
+- Durch Wischen nach links wird „Löschen“ eingeblendet. Das Löschen erfordert weiterhin eine ausdrückliche Bestätigung.
+- Die Kundenkarten bleiben sortierbar; E-Mail-Adressen werden weiterhin angezeigt und bearbeitet.
+
+## Projektbereinigung
+- Nicht mehr eingebundene historische `app-v*.js`- und `styles-v*.css`-Dateien wurden entfernt.
+- Nicht verwendete ältere Bildvorlagen wurden entfernt.
+- Die Anwendung verwendet weiterhin ausschließlich `app.js` und `styles.css` als aktive Code-Dateien.

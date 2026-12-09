@@ -2302,3 +2302,75 @@ canvas, .signaturePad, .signatureCanvas{
 .emailStatusButton{display:block;width:100%;margin-top:14px;padding:14px 12px;border:1px solid;border-radius:14px;font:inherit;font-weight:800;text-align:center;overflow-wrap:anywhere}
 .emailStatusButton.emailMissing{background:#fff7f7;border-color:#efb8b8;color:#ad3030}
 .emailStatusButton.emailPresent{background:#edf8f0;border-color:#b9dfc4;color:#287143}
+
+
+/* Kundenkarten: Bearbeiten bleibt Teil der verschiebbaren Fläche.
+   Die rote Löschfläche ist im Ruhezustand vollständig verdeckt und erscheint
+   erst nach einer Wischbewegung nach links. */
+#customerList .customerSwipeRow{
+  display:block!important;
+  position:relative!important;
+  overflow:hidden!important;
+  padding:0!important;
+  min-width:0!important;
+  border:1px solid #dce1e5!important;
+  border-radius:16px!important;
+  background:#fff!important;
+}
+#customerList .customerSwipeRow>.swipeContent{
+  width:100%!important;
+  min-height:104px!important;
+  padding:15px!important;
+  display:flex!important;
+  flex-direction:row!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:12px!important;
+  border-radius:15px!important;
+  background:#fff!important;
+  position:relative!important;
+  z-index:2!important;
+  transform:translateX(0);
+  transition:transform .2s ease;
+}
+#customerList .customerCardDetails{
+  flex:1 1 auto!important;
+  min-width:0!important;
+  overflow-wrap:anywhere;
+}
+#customerList .customerCardDetails>b{display:block!important;margin:0 0 3px!important}
+#customerList .customerCardDetails>small{display:block!important;margin-top:3px!important;color:#78818c!important}
+#customerList .customerEditButton{
+  position:relative!important;
+  z-index:3!important;
+  flex:0 0 auto!important;
+  min-height:48px!important;
+  padding:10px 14px!important;
+  white-space:nowrap!important;
+}
+#customerList .customerSwipeRow>.swipeDelete{
+  position:absolute!important;
+  z-index:1!important;
+  top:0!important;
+  right:0!important;
+  bottom:0!important;
+  width:100px!important;
+  height:100%!important;
+  min-height:100%!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  border:0!important;
+  border-radius:0 15px 15px 0!important;
+  background:#c83b36!important;
+  color:#fff!important;
+  font-size:15px!important;
+  font-weight:800!important;
+}
+#customerList .customerSwipeRow.swipe-open>.swipeContent{transform:translateX(-100px)!important}
+#customerList .customerSwipeRow:not(.swipe-open)>.swipeContent{transform:translateX(0)!important}
+@media(max-width:420px){
+  #customerList .customerSwipeRow>.swipeContent{gap:9px!important;padding:12px!important}
+  #customerList .customerEditButton{padding:9px 10px!important;font-size:14px!important}
+}
+@media(prefers-reduced-motion:reduce){#customerList .customerSwipeRow>.swipeContent{transition:none!important}}
